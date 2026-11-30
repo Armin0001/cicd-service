@@ -6,7 +6,7 @@ on:
     branches: [main]
   workflow_dispatch:
 
-
+    
 concurrency:
   group: production-deploy
   cancel-in-progress: false
@@ -14,7 +14,6 @@ concurrency:
 jobs:
   build:
     uses: ./.github/workflows/_build.yml
-
 
   deploy:
     environment: production
@@ -28,34 +27,8 @@ jobs:
         with:
           name: dist
           path: dist/
-
-      - name: Debug GitHub OIDC claims
-        env:
-          AUDIENCE: sts.amazonaws.com
-        run: |
-          TOKEN_JSON=$(curl -sS \
-            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=$AUDIENCE")
-
-          ID_TOKEN=$(echo "$TOKEN_JSON" | jq -r '.value')
-
-          export ID_TOKEN
-
-          python3 -c '
-          import os, json, base64
-          token = os.environ["ID_TOKEN"]
-          payload = token.split(".")[1]
-          payload += "=" * (-len(payload) % 4)
-          claims = json.loads(base64.urlsafe_b64decode(payload))
-          keys = ["iss", "aud", "sub", "repository",
-                  "repository_id", "repository_owner",
-                  "repository_owner_id", "ref"]
-          print(json.dumps({k: claims.get(k) for k in keys}, indent=2))
-          '
-
       - uses: aws-actions/configure-aws-credentials@ec61189d14ec14c8efccab744f656cffd0e33f37 # v6.1.0
         with:
           aws-region: eu-north-1
           role-to-assume: arn:aws:iam::992734379568:role/fem-cicd-service
-
       - run: aws s3 sync dist/ s3://cicd-service-992734379568-eu-north-1-an/ --delete
